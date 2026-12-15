@@ -10,9 +10,17 @@ Use a separate checkout. In its top directory run one of the following commands.
     bash game-client-unreal/LaunchCoast.sh --build-only
     bash game-client-unreal/LaunchCoast.sh --play
 
-Each mode checks the local architecture, Xcode, the Metal compiler and the portable C++ model. The second mode also builds MyProjectEditor with at most two parallel compile actions. The third builds and launches the Coast map override at 1280 by 720. Set UE54_ROOT for a custom engine location. Keep the same UE 5.4 major and minor version.
+Each mode checks the local architecture, Xcode, the Metal compiler and the portable C++ model. The second mode also builds MyProjectEditor with at most two parallel compile actions. The third builds and launches the Coast map override at 1280 by 720. Set UE54_ROOT for a custom engine location. These commands retain the 5.4 engine association.
 
-Build output goes to game-client-unreal/Saved/Logs/CoastBuild.*. A successful compile still needs a graphical acceptance pass. Hosted Linux CI uses mock tools to check argument handling and failure paths. It cannot certify the local Mac, GPU or Xcode compatibility.
+Build output goes to game-client-unreal/Saved/Logs/CoastBuild.*. A successful compile still needs a graphical acceptance pass. The CI jobs compile the portable model and simulate the launcher tools. They do not run Unreal or certify local GPU or Xcode compatibility.
+
+### Isolated 5.8 trial for a newer Xcode
+
+    bash game-client-unreal/LaunchCoast.sh --play-58
+
+Use --check-58 to stop after the toolchain probes or --build-only-58 to stop before copying assets and starting the game. Set UE58_ROOT for a nonstandard installation. The command prints SDK details from the previous UBT log and the installed engine files if present. A successful Metal probe alone does not imply UBT accepts the SDK. The launcher checks for a compatible editor architecture before staging or building.
+
+The 5.8 build uses a fresh folder under ~/Library/Caches/GenesisCoast58.* each time. Only the staged copy gets a 5.8 engine association, current target defaults, and Intel-friendly lighting and shadows. Assets are copied locally after compilation for play mode. Build logs and generated files are kept under that cache directory. Repeated runs can use several GB. Keep all edits in the source checkout. The launcher never patches the engine SDK limits or switches the system Xcode.
 
 ## Windows workstation or cloud desktop
 Use a trusted Windows GPU desktop with an interactive session, Unreal Engine 5.4 and the Visual Studio 2022 Unreal C++ toolchain. Check out this branch with assets. From the repository root run the following in PowerShell.
