@@ -7,7 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/Mac Home" PATH="$tmp/bin:$PATH"
 mkdir -p "$HOME" "$tmp/bin" "$tmp/My Game/game-client-unreal"
-cp game-client-unreal/CoastAgent.cjs "$tmp/My Game/game-client-unreal"
+cp game-client-unreal/CoastCodex.cjs game-client-unreal/CoastAgent.cjs game-client-unreal/CoastMac.cjs "$tmp/My Game/game-client-unreal"
 cd "$tmp/My Game"
 cat > "$tmp/bin/caffeinate" <<'FAKE'
 #!/bin/sh
@@ -18,12 +18,26 @@ cat > "$tmp/bin/codex" <<'FAKE'
 #!/bin/bash
 set -eu
 case "$*" in
+    'debug models') echo '{"models":[{"slug":"gpt-5.5","visibility":"hide"},{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.3-astra","visibility":"list"}]}'; exit 0 ;;
+    '--version') echo 'codex-cli 1.2.3'; exit 0 ;;
     'login status')
         if [[ -e "$HOME/key" ]]; then echo 'Logged in using an API key' >&2; exit 0; fi
         echo 'Logged in using ChatGPT' >&2; exit 0 ;;
     '-a never exec --help') echo '--sandbox --output-last-message --ignore-user-config'; exit 0 ;;
 esac
-test "$1 $2 $3 $4 $5 $6" = '-a never exec --ignore-user-config --sandbox workspace-write'
+test "$1 $2 $3 $4 $5" = '-a never exec --ignore-user-config --sandbox'
+case "$*" in *gpt-5.5*) exit 23 ;; esac
+if [[ "$6" == read-only ]]; then
+    if [[ -e "$HOME/noaccount" ]]; then echo '401 Unauthorized' >&2; exit 1; fi
+    if [[ "$*" == *gpt-6.2-sol* ]]; then echo 'model_not_in_accessible_catalog' >&2; exit 1; fi
+    [[ "$*" == *gpt-6.3-astra* ]]
+    [[ "$*" == *--ephemeral* ]]
+    while [[ "$1" != -o ]]; do shift; done
+    echo GENESIS_READY > "$2"
+    exit 0
+fi
+test "$6" = workspace-write
+[[ "$*" == *gpt-6.3-astra* ]]
 test -z "$(printenv OPENAI_API_KEY || true)"
 while [[ "$1" != -o ]]; do shift; done
 test -s "$(dirname "$2")/build.log"
@@ -58,6 +72,11 @@ wait_done() {
 touch "$HOME/key"
 if agent start; then exit 1; fi
 rm "$HOME/key"
+touch "$HOME/noaccount"
+if agent start; then exit 1; fi
+test ! -e "$state/latest"
+test ! -d "$state/active"
+rm "$HOME/noaccount"
 touch "$HOME/badbuild"
 agent start
 wait_done
@@ -80,6 +99,8 @@ touch "$HOME/failed"
 agent start
 wait_done
 agent status | grep 'CODEX FAILED | exit: 14'
+agent doctor | grep 'Codex | exit 14 | log hint: UNCLASSIFIED'
+agent doctor | grep 'Codex CLI | 1.2.3'
 rm "$HOME/failed"
 agent start
 wait_done

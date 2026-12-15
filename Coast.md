@@ -26,13 +26,29 @@ The 5.8 build uses a fresh folder under ~/Library/Caches/GenesisCoast58.* each t
 
 From a clean clone of prototype/coast-500m with Node.js 18+, Codex CLI and a ChatGPT sign-in available:
 
+    node game-client-unreal/CoastAgent.cjs setup
     node game-client-unreal/CoastAgent.cjs start
     node game-client-unreal/CoastAgent.cjs status
     node game-client-unreal/CoastAgent.cjs stop
 
+Setup is the opt-in Mac recovery command. It installs @openai/codex 0.177.4 with npm in the current user's Library/Application Support/GenesisCoast directory, leaving the global CLI in place. It requests the power-on setting described below, then starts a single pass. If power-on fails the run still gets temporary idle-sleep protection. Use start for later jobs without a new installation or power change.
+
+Before launching a worker, setup and start check the ChatGPT sign-in, inspect the model catalog and require a short real read-only response. The check consumes Codex allowance. An unavailable model can trigger one alternate check. A failed check leaves the previous run intact and does not start Unreal. The worker inherits the verified model. CI verifies the actual pinned CLI and option parsing without credentials. Authenticated replies and the game run require the local Mac.
+
 Start runs a detached local worker. It requests an idle-sleep assertion, probes the installed UE 5.8 via the existing build-only launcher and gives one Codex task the build log. The task asks for project-side fixes, a testable demo fuel receipt when feasible and a Hebrew report. The first build runs locally with your ordinary user permissions on the checked-out project. Codex commands, including any retry, use the workspace-write sandbox with network access for commands disabled. Codex itself needs an internet connection, sends task context to the service and consumes your Codex allowance. It is instructed to leave local edits for review. Inspect git status and git diff before running the edited code.
 
 Keep the Mac logged in, plugged in, online and open. Locking the screen is fine. The initial build has up to 30 minutes within a 90-minute total limit. Stop requests termination of the current process group. Neither a restart nor a new job is scheduled. Runs keep private build.log, agent.log and, when successful, report.txt under ~/Library/Logs/GenesisCoast/run-*. The status command prints the latest path and available report. REPORT READY describes the report only. Read it to check which tests actually passed. CI uses stand-ins for Codex, caffeinate and UE.
+
+### Mac idle sleep and local diagnostics
+
+    node game-client-unreal/CoastAgent.cjs doctor
+    node game-client-unreal/CoastAgent.cjs power-on
+    node game-client-unreal/CoastAgent.cjs power-status
+    node game-client-unreal/CoastAgent.cjs power-off
+
+The read-only doctor prints the CLI version, the last local build marker and an allowlisted hint for failed runs. A hint is a pattern match. Inspect the logs locally if necessary. It never uploads logs or starts a task.
+
+Power-on runs that diagnostic, then explicitly disables the Mac's automatic idle sleep on wall power. It is independent of Codex and remains in effect between tasks, across restarts and for all users on this Mac. Only the built-in pmset command gets administrator privileges in the local terminal. The only setting it changes is the charger sleep timer (-c sleep 0). The original nonzero timer is saved under ~/Library/Application Support/GenesisCoast/ac-sleep-before.txt and read back on power-off. An already disabled timer is left alone. No login item is installed. The worker also requests temporary idle-sleep protection while a task runs, even on battery. Keep the lid open, stay logged in, connect the charger and allow the screen to lock. These controls cannot prevent network outages, manual sleep, closing the lid, restarts or other shutdowns. The power commands do not restart a failed worker.
 
 ## Windows workstation or cloud desktop
 Use a trusted Windows GPU desktop with an interactive session, Unreal Engine 5.4 and the Visual Studio 2022 Unreal C++ toolchain. Check out this branch with assets. From the repository root run the following in PowerShell.

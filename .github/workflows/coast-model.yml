@@ -6,6 +6,8 @@ on:
       - 'Tests/**'
       - 'game-client-unreal/LaunchCoast.sh'
       - 'game-client-unreal/CoastAgent.cjs'
+      - 'game-client-unreal/CoastMac.cjs'
+      - 'game-client-unreal/CoastCodex.cjs'
       - 'game-client-unreal/Source/MyProject/CoastModel.h'
       - '.github/workflows/coast-model.yml'
   workflow_dispatch:
@@ -18,7 +20,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 4
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +31,11 @@ jobs:
       - run: sh Tests/run.sh
       - run: bash Tests/launcher.sh
       - run: bash Tests/agent.sh
+      - run: node Tests/power.cjs
+      - name: Verify pinned Codex binary and flags without credentials
+        env:
+          COAST_CLI_SMOKE: '1'
+        run: |
+          export HOME="$(mktemp -d)"
+          export CODEX_HOME="$HOME/.codex"
+          node Tests/cli.cjs

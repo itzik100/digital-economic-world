@@ -7,6 +7,7 @@ const os = require('node:os');
 const {spawn, spawnSync, execFileSync} = require('node:child_process');
 process.umask(0o077);
 process.chdir(path.dirname(__dirname));
+const client = require('./CoastCodex.cjs');
 const state = path.join(os.homedir(), 'Library', 'Logs', 'GenesisCoast');
 const active = path.join(state, 'active');
 const latest = path.join(state, 'latest');
@@ -28,14 +29,14 @@ function checkCheckout() {
     throw Error('Local game or test edits found. Review them with git status before a new run. Nothing was reset.');
 }
 function checkLogin() {
-  const info = spawnSync('codex',['-a','never','exec','--help'], {encoding:'utf8'});
+  const info = spawnSync(client.cli(),['-a','never','exec','--help'], {encoding:'utf8'});
   if (info.status !== 0 || !info.stdout.includes('--sandbox') || !info.stdout.includes('--output-last-message'))
     throw Error('A Codex CLI with exec, sandbox and output-last-message support is required. Check codex --version.');
-  const status = () => spawnSync('codex',['login','status'], {encoding:'utf8'});
+  const status = () => spawnSync(client.cli(),['login','status'], {encoding:'utf8'});
   let s = status();
   if (s.status !== 0 && process.stdin.isTTY) {
     console.log('Sign in to Codex with ChatGPT in the browser, then return here.');
-    if (spawnSync('codex',['login'], {stdio:'inherit'}).status !== 0) throw Error('Sign-in did not complete.');
+    if (spawnSync(client.cli(),['login'], {stdio:'inherit'}).status !== 0) throw Error('Sign-in did not complete.');
     s = status();
   }
   if (s.status !== 0 || !/chatgpt/i.test(s.stdout + s.stderr))
@@ -43,18 +44,26 @@ function checkLogin() {
   return info.stdout.includes('--ignore-user-config');
 }
 
-function start() {
+function start(setup=false) {
   fs.mkdirSync(state, {recursive:true});
   if (isRunning()) throw Error('A run is already registered. Use status.');
   checkCheckout();
+  if (setup) {
+    if (process.platform!=='darwin') throw Error('Setup requires a Mac.');
+    client.install();
+    const mac=require('./CoastMac.cjs');
+    try { console.log(mac.power('power-on')); }
+    catch (error) { console.error('AC SLEEP NOT VERIFIED: '+error.message+' Continuing with temporary wake protection.'); }
+  }
   const ignoreConfig = checkLogin();
+  const model = client.verify(ignoreConfig,state);
   fs.mkdirSync(active);
   try {
     const dir = fs.mkdtempSync(path.join(state, 'run-'));
     write(latest, path.basename(dir));
     write(path.join(dir,'status'), 'STARTING');
     const log = fs.openSync(path.join(dir,'agent.log'),'a');
-    const child = spawn(process.execPath,[__filename,'_worker',dir,ignoreConfig?'clean':'default'],
+    const child = spawn(process.execPath,[__filename,'_worker',dir,ignoreConfig?'clean':'default',model],
       {detached:true,stdio:['ignore',log,log]});
     fs.closeSync(log);
     if (!child.pid) throw Error('Failed to start background worker.');
@@ -131,9 +140,8 @@ async function worker(dir) {
     if (cancelled() || reason) return status(reason || 'STOPPED');
     status('CODEX WORKING | initial build exit: '+result);
     const report = path.join(dir,'report.txt');
-    const flags = process.argv[4] === 'clean' ? ['--ignore-user-config'] : [];
-    const exit = await step('codex',['-a','never','exec',...flags,'--sandbox','workspace-write',
-      '-c','sandbox_workspace_write.network_access=false','-c','forced_login_method="chatgpt"',
+    const flags = client.args(process.argv[4] === 'clean','workspace-write',process.argv[5]);
+    const exit = await step(client.cli(),[...flags,
       '-o',report,assignment+'\nLocal build log (exit '+result+'): '+buildLog],1,timeoutMinutes);
     if (reason) status(reason);
     else if (exit === 0 && read(report)) status('REPORT READY');
@@ -149,7 +157,23 @@ async function worker(dir) {
 
 async function main() {
   switch (process.argv[2] || 'start') {
+    case 'setup': return start(true);
     case 'start': return start();
+    case 'power-on':
+    case 'power-off':
+    case 'power-status':
+    case 'doctor': {
+      const mac = require('./CoastMac.cjs');
+      const cmd = process.argv[2];
+      if (cmd==='doctor' || cmd==='power-on') {
+        const cli = spawnSync(client.cli(),['--version'],{encoding:'utf8'});
+        const version=cli.stdout?.match(/\b\d+\.\d+\.\d+\b/);
+        console.log('Codex CLI | '+(version ? version[0] : 'unknown'));
+        if (read(latest)) console.log(mac.diagnosis(runPath()));
+      }
+      if (cmd!=='doctor') console.log(mac.power(cmd));
+      return;
+    }
     case '_worker': return worker(process.argv[3]);
     case 'stop':
       if (!isRunning()) return console.log('No active run.');
@@ -159,11 +183,12 @@ async function main() {
       if (!read(latest)) return console.log('No runs yet.');
       const dir=runPath();
       console.log(read(path.join(dir,'status'))+'\n'+dir);
+      if (read(path.join(dir,'status')).startsWith('CODEX FAILED')) console.log(require('./CoastMac.cjs').diagnosis(dir));
       const report = read(path.join(dir,'report.txt'));
       if (report) console.log(report);
       return;
     }
-    default: throw Error('Use start, status or stop.');
+    default: throw Error('Use setup, start, status, stop, doctor, power-on, power-status or power-off.');
   }
 }
 main().catch(e => {console.error('GENESIS STOP: '+e.message); process.exitCode=1;});
