@@ -22,6 +22,18 @@ Use --check-58 to stop after the toolchain probes or --build-only-58 to stop bef
 
 The 5.8 build uses a fresh folder under ~/Library/Caches/GenesisCoast58.* each time. Only the staged copy gets a 5.8 engine association, current target defaults, and Intel-friendly lighting and shadows. Assets are copied locally after compilation for play mode. Build logs and generated files are kept under that cache directory. Repeated runs can use several GB. Keep all edits in the source checkout. The launcher never patches the engine SDK limits or switches the system Xcode.
 
+## One unattended Mac development pass
+
+From a clean clone of prototype/coast-500m with Node.js 18+, Codex CLI and a ChatGPT sign-in available:
+
+    node game-client-unreal/CoastAgent.cjs start
+    node game-client-unreal/CoastAgent.cjs status
+    node game-client-unreal/CoastAgent.cjs stop
+
+Start runs a detached local worker. It requests an idle-sleep assertion, probes the installed UE 5.8 via the existing build-only launcher and gives one Codex task the build log. The task asks for project-side fixes, a testable demo fuel receipt when feasible and a Hebrew report. The first build runs locally with your ordinary user permissions on the checked-out project. Codex commands, including any retry, use the workspace-write sandbox with network access for commands disabled. Codex itself needs an internet connection, sends task context to the service and consumes your Codex allowance. It is instructed to leave local edits for review. Inspect git status and git diff before running the edited code.
+
+Keep the Mac logged in, plugged in, online and open. Locking the screen is fine. The initial build has up to 30 minutes within a 90-minute total limit. Stop requests termination of the current process group. Neither a restart nor a new job is scheduled. Runs keep private build.log, agent.log and, when successful, report.txt under ~/Library/Logs/GenesisCoast/run-*. The status command prints the latest path and available report. REPORT READY describes the report only. Read it to check which tests actually passed. CI uses stand-ins for Codex, caffeinate and UE.
+
 ## Windows workstation or cloud desktop
 Use a trusted Windows GPU desktop with an interactive session, Unreal Engine 5.4 and the Visual Studio 2022 Unreal C++ toolchain. Check out this branch with assets. From the repository root run the following in PowerShell.
 

@@ -5,6 +5,7 @@ on:
     paths:
       - 'Tests/**'
       - 'game-client-unreal/LaunchCoast.sh'
+      - 'game-client-unreal/CoastAgent.cjs'
       - 'game-client-unreal/Source/MyProject/CoastModel.h'
       - '.github/workflows/coast-model.yml'
   workflow_dispatch:
@@ -27,3 +28,4 @@ jobs:
             game-client-unreal/Source/MyProject
       - run: sh Tests/run.sh
       - run: bash Tests/launcher.sh
+      - run: bash Tests/agent.sh
