@@ -10,6 +10,7 @@ on:
       - 'game-client-unreal/CoastBridge.cjs'
       - 'game-client-unreal/CoastWatch.cjs'
       - 'game-client-unreal/CoastJobs.cjs'
+      - 'game-client-unreal/CoastWork.cjs'
       - 'game-client-unreal/CoastCodex.cjs'
       - 'game-client-unreal/Source/MyProject/CoastModel.h'
       - '.github/workflows/coast-model.yml'
