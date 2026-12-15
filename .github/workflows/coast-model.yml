@@ -36,6 +36,7 @@ jobs:
       - run: bash Tests/launcher.sh
       - run: bash Tests/agent.sh
       - run: node Tests/power.cjs
+      - run: node Tests/watch.cjs
       - name: Verify pinned Codex binary and flags without credentials
         env:
           COAST_CLI_SMOKE: '1'

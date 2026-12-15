@@ -50,6 +50,27 @@ The read-only doctor prints the CLI version, the last local build marker and an 
 
 Power-on runs that diagnostic, then explicitly disables the Mac's automatic idle sleep on wall power. It is independent of Codex and remains in effect between tasks, across restarts and for all users on this Mac. Only the built-in pmset command gets administrator privileges in the local terminal. The only setting it changes is the charger sleep timer (-c sleep 0). The original nonzero timer is saved under ~/Library/Application Support/GenesisCoast/ac-sleep-before.txt and read back on power-off. An already disabled timer is left alone. No login item is installed. The worker also requests temporary idle-sleep protection while a task runs, even on battery. Keep the lid open, stay logged in, connect the charger and allow the screen to lock. These controls cannot prevent network outages, manual sleep, closing the lid, restarts or other shutdowns. The power commands do not restart a failed worker.
 
+### Continuous Mac development
+
+After one successful model check, use the existing Intel Mac checkout on prototype/coast-500m. Run as the normal logged-in user with the lid open, power connected and networking available.
+
+    node game-client-unreal/CoastWatch.cjs on
+
+This opt-in installer verifies a pinned GitHub CLI archive, uses the normal GitHub browser sign-in when necessary, checks the account and creates the private itzik100/genesis-coast-ops repository if absent. Use your own browser and never share the temporary authorization code. The first Mac joins the new queue, saves its repository ID and registers com.genesiscoast.development in the current user's LaunchAgents. It runs from a pinned local copy under ~/Library/Application Support/GenesisCoast/Watch and resumes after account login. Updating the source checkout cannot automatically update this service. To refresh its installed scripts use off then on. A running one-pass job is allowed to finish first. The system AC sleep timer remains a separate opt-in setting.
+
+The login item checks the private queue at three-minute intervals when idle. It reports phase changes and a heartbeat about every 25 minutes while online. The private status.json has enumerated outcomes, source filenames, fingerprints and timestamps. Raw logs, game code and model responses stay on the Mac. No network listener, remote terminal, downloaded job code, unattended package installation, public push, real-money transactions or merges are part of the worker.
+
+The queue.json format has version 1, paused (boolean) and jobs (up to 64 ascending positive id and task pairs). Jobs are strictly sequential. Only task identifiers defined in the installed CoastJobs.cjs are accepted. Edit the private queue to pause or assign a known task. Never enter commands, keys or free text. The first 20 jobs include the build, drive, fuel, crops, freight and resource economy. Each job uses the signed-in ChatGPT allowance. At most one starts per hour, with a 90-minute limit and no concurrent jobs. Empty queues, battery power, low disk space or repeated errors suspend work. A quota or login failure adds a four-hour delay. After three job failures check the local logs and use resume once the cause has been addressed.
+
+Each pass starts with the last local checkpoint or the checkout's current four gameplay/test files. The launcher, project definition, configs and test harness are taken from the pinned commit. Only Coast.cpp, Coast.h, CoastModel.h and Tests/drive.cpp are checkpointed. A passing portable test is required for a checkpoint. The worker attempts a separate sandboxed UE build on build and selected regression passes. It never opens the editor. A checkpoint does not certify a successful UE build or a visual playtest. The actual checkout and assets remain intact. Use status to locate saved snapshots and inspect the files before integrating. Reports stay under the Watch/jobs/<id> folder.
+
+    node game-client-unreal/CoastWatch.cjs status
+    node game-client-unreal/CoastWatch.cjs pause
+    node game-client-unreal/CoastWatch.cjs resume
+    node game-client-unreal/CoastWatch.cjs off
+
+Off unregisters the local login item and keeps your project, checkpoints and private history. It leaves the one-pass worker, GitHub authorization, AC sleep setting and independent ChatGPT monitor alone. Pause the monitor in ChatGPT to stop scheduled checks.
+
 ## Windows workstation or cloud desktop
 Use a trusted Windows GPU desktop with an interactive session, Unreal Engine 5.4 and the Visual Studio 2022 Unreal C++ toolchain. Check out this branch with assets. From the repository root run the following in PowerShell.
 
