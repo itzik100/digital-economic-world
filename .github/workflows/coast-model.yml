@@ -1,0 +1,23 @@
+name: Coast model
+on:
+  push:
+    branches: [prototype/coast-500m]
+    paths:
+      - 'Tests/**'
+      - 'game-client-unreal/Source/MyProject/CoastModel.h'
+      - '.github/workflows/coast-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Tests
+            game-client-unreal/Source/MyProject
+      - run: sh Tests/run.sh
