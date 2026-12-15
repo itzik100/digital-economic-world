@@ -16,5 +16,13 @@ if (process.env.COAST_CLI_SMOKE==='1') {
   }
   const raw=JSON.parse(run(['debug','models','--bundled']));
   assert(Array.isArray(raw.models || raw));
+  if (process.platform==='darwin') {
+    const bridge=require('../game-client-unreal/CoastBridge.cjs');
+    const gh=bridge.installGh(process.env.HOME);
+    assert.match(execFileSync(gh,['--version'],{encoding:'utf8'}), /gh version 2\.107\.0/);
+    const out=run(['sandbox','macos','-c','sandbox_mode="workspace-write"','-c','sandbox_workspace_write.network_access=false','--','/bin/sh','Tests/run.sh']);
+    assert.match(out,/120 Hz/);
+    console.log('GENESIS MAC SANDBOX AND GH OK');
+  }
   console.log('COAST CODEX CLI SMOKE OK');
 }

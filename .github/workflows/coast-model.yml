@@ -7,6 +7,9 @@ on:
       - 'game-client-unreal/LaunchCoast.sh'
       - 'game-client-unreal/CoastAgent.cjs'
       - 'game-client-unreal/CoastMac.cjs'
+      - 'game-client-unreal/CoastBridge.cjs'
+      - 'game-client-unreal/CoastWatch.cjs'
+      - 'game-client-unreal/CoastJobs.cjs'
       - 'game-client-unreal/CoastCodex.cjs'
       - 'game-client-unreal/Source/MyProject/CoastModel.h'
       - '.github/workflows/coast-model.yml'
@@ -38,4 +41,5 @@ jobs:
         run: |
           export HOME="$(mktemp -d)"
           export CODEX_HOME="$HOME/.codex"
+          mkdir -p "$CODEX_HOME"
           node Tests/cli.cjs
