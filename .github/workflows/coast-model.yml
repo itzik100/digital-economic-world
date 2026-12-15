@@ -4,6 +4,7 @@ on:
     branches: [prototype/coast-500m]
     paths:
       - 'Tests/**'
+      - 'game-client-unreal/LaunchCoast.sh'
       - 'game-client-unreal/Source/MyProject/CoastModel.h'
       - '.github/workflows/coast-model.yml'
   workflow_dispatch:
@@ -21,3 +22,4 @@ jobs:
             Tests
             game-client-unreal/Source/MyProject
       - run: sh Tests/run.sh
+      - run: bash Tests/launcher.sh

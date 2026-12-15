@@ -2,6 +2,18 @@
 
 A single-player greybox on a 500 m street. Geometry is assembled at runtime. Existing maps and default startup settings remain intact. The first run requires compiling the new C++ module. This is not a packaged build.
 
+## macOS build probe
+
+Use a separate checkout. In its top directory run one of the following commands.
+
+    bash game-client-unreal/LaunchCoast.sh --check
+    bash game-client-unreal/LaunchCoast.sh --build-only
+    bash game-client-unreal/LaunchCoast.sh --play
+
+Each mode checks the local architecture, Xcode, the Metal compiler and the portable C++ model. The second mode also builds MyProjectEditor with at most two parallel compile actions. The third builds and launches the Coast map override at 1280 by 720. Set UE54_ROOT for a custom engine location. Keep the same UE 5.4 major and minor version.
+
+Build output goes to game-client-unreal/Saved/Logs/CoastBuild.*. A successful compile still needs a graphical acceptance pass. Hosted Linux CI uses mock tools to check argument handling and failure paths. It cannot certify the local Mac, GPU or Xcode compatibility.
+
 ## Windows workstation or cloud desktop
 Use a trusted Windows GPU desktop with an interactive session, Unreal Engine 5.4 and the Visual Studio 2022 Unreal C++ toolchain. Check out this branch with assets. From the repository root run the following in PowerShell.
 
