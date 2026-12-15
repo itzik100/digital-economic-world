@@ -1,0 +1,47 @@
+name: Coast model
+on:
+  push:
+    branches: [prototype/coast-500m]
+    paths:
+      - 'Tests/**'
+      - 'game-client-unreal/LaunchCoast.sh'
+      - 'game-client-unreal/CoastAgent.cjs'
+      - 'game-client-unreal/CoastMac.cjs'
+      - 'game-client-unreal/CoastBridge.cjs'
+      - 'game-client-unreal/CoastWatch.cjs'
+      - 'game-client-unreal/CoastJobs.cjs'
+      - 'game-client-unreal/CoastWork.cjs'
+      - 'game-client-unreal/CoastCodex.cjs'
+      - 'game-client-unreal/Source/MyProject/CoastModel.h'
+      - '.github/workflows/coast-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drive:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Tests
+            game-client-unreal/Source/MyProject
+      - run: sh Tests/run.sh
+      - run: bash Tests/launcher.sh
+      - run: bash Tests/agent.sh
+      - run: node Tests/power.cjs
+      - run: node Tests/watch.cjs
+      - name: Verify pinned Codex binary and flags without credentials
+        env:
+          COAST_CLI_SMOKE: '1'
+        run: |
+          export HOME="$(mktemp -d)"
+          export CODEX_HOME="$HOME/.codex"
+          mkdir -p "$CODEX_HOME"
+          node Tests/cli.cjs
