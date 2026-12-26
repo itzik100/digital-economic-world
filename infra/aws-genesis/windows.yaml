@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Genesis UE development pilot - manual launch only, no inbound network ports
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  Subnet:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet in selected VPC with outbound internet to SSM endpoints
+  Key:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Existing RSA key held by the owner for Windows password recovery
+  WindowsImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-windows-latest/Windows_Server-2022-English-Full-Base
+Resources:
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: No inbound access - use Systems Manager Fleet Manager
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  Workstation:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref WindowsImage
+      InstanceType: g5.2xlarge
+      IamInstanceProfile: !Ref Profile
+      KeyName: !Ref Key
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref Firewall]
+          SubnetId: !Ref Subnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 350
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: Genesis-UE-Pilot
+      UserData:
+        Fn::Base64: |
+          <powershell>
+          $ErrorActionPreference = 'Stop'
+          $action = New-ScheduledTaskAction -Execute 'shutdown.exe' -Argument '/s /t 60 /c "Genesis pilot stopping. Save your work now."'
+          $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(119)
+          $opts = New-ScheduledTaskSettingsSet -StartWhenAvailable
+          Register-ScheduledTask -TaskName 'GenesisPilotStop' -Action $action -Trigger $trigger -Settings $opts -User 'SYSTEM' -RunLevel Highest -Force
+          New-Item -ItemType Directory -Path C:\Genesis -Force
+          Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion | Out-File C:\Genesis\gpu-before-install.txt
+          </powershell>
+          <persist>true</persist>
+Outputs:
+  InstanceId:
+    Value: !Ref Workstation
