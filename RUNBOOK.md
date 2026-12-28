@@ -1,0 +1,88 @@
+# Genesis Street | UE 5.4 on Windows → road-level PNG
+
+This runbook starts with an already running workstation. It does not create resources.
+The first acceptance target is one real street view. The pawn is a fixed inspection camera.
+No driving, walking, automatic road recognition or proof of worldwide coverage is implied.
+
+## 1. Desktop, time and GPU
+
+Use an interactive Windows desktop via Systems Manager Fleet Manager Remote Desktop with the owner's authorized Windows account. No inbound ports are needed. Use a GPU-accelerated session. Check Device Manager and run in elevated PowerShell:
+
+    Get-ScheduledTaskInfo -TaskName GenesisPilotStop | Format-List NextRunTime,LastTaskResult
+    Get-Volume -DriveLetter C
+    nvidia-smi
+
+Check the task after every boot. It requests shutdown after 119 minutes with 60 seconds of warning. Save before that deadline. It is not a billing limit. If the task is absent or overdue, stop and investigate. Stop the instance manually when done. Storage remains billable when stopped.
+
+The base Windows image does not install a GPU driver. If missing, follow the [EC2 Windows NVIDIA driver guide](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/install-nvidia-driver.html) for the G5 graphics driver, reboot, reconnect and repeat the checks. Confirm A10G and DirectX 12 hardware rendering in dxdiag and the UE log. Do not use WARP or NullRHI. If the remote session exposes only software rendering, resolve acceleration first. Outbound HTTPS to software vendors, GitHub and Google must work. Do not open inbound RDP.
+
+## 2. Install and build without a key
+
+1. Install Git for Windows with Git LFS and Visual Studio 2022 with Game development with C++, MSVC v143 (14.38 toolset), Windows 10/11 SDK and C++ build tools. Reopen PowerShell.
+2. In Epic Games Launcher sign in, open Unreal Engine → Library → +, choose 5.4 (latest 5.4 patch, preferably 5.4.4). Install Win64 to C:\Program Files\Epic Games\UE_5.4. Skip optional platforms, samples and debug symbols to conserve space.
+3. From [Cesium for Unreal v2.12.0](https://github.com/CesiumGS/cesium-unreal/releases/tag/v2.12.0) select the **Windows UE 5.4 binary** package, not the source archive. Extract so there is exactly one Engine\Plugins\Marketplace\CesiumForUnreal\CesiumForUnreal.uplugin under that engine. Verify the descriptor version and Binaries\Win64. If no matching binary is available, stop and build that tag against the same engine using the [developer instructions](https://github.com/CesiumGS/cesium-unreal/tree/v2.12.0/Documentation). Do not mix engine versions.
+4. In a fresh checkout, authenticate to GitHub privately. Run from PowerShell:
+
+~~~powershell
+git lfs install
+git clone --branch main https://github.com/itzik100/digital-economic-world.git C:\Genesis\world
+Set-Location C:\Genesis\world
+git lfs pull
+git rev-parse HEAD
+git check-ignore -v game-client-unreal/Saved/Private/GoogleTiles.key
+.\game-client-unreal\LaunchStreet.ps1 -BuildOnly
+~~~
+
+Require an ignore match and a successful MyProjectEditor Win64 Development build before proceeding. A custom engine path uses -UE 'D:\UE_5.4' on both script calls. First shader compilation can be slow on four vCPUs and 16 GiB. Monitor RAM, free disk and shutdown time.
+
+## 3. Local credential, only when live usage is authorized
+
+Enable Map Tiles API in a billing-enabled Google Cloud project. Restrict a dedicated key to that API and the workstation's outbound IP when possible. Update IP restrictions after address changes. Set usage limits. The [direct renderer path](https://developers.google.com/maps/documentation/tile/use-renderer) uses neither a Cesium ion token nor Mapbox. See [Google attribution and use rules](https://developers.google.com/maps/documentation/tile/policies) before any external use.
+
+From the repository root, run once in a private session under the account that launches Unreal:
+
+~~~powershell
+$dir = Join-Path $PWD 'game-client-unreal\Saved\Private'
+New-Item -ItemType Directory -Force $dir | Out-Null
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls $dir /inheritance:r /grant:r "${me}:(OI)(CI)F" "SYSTEM:(OI)(CI)F"
+if ($LASTEXITCODE -ne 0) { throw 'Check folder permissions' }
+$secret = Read-Host 'Google Map Tiles key' -AsSecureString
+try {
+    $credential = [System.Net.NetworkCredential]::new('local', $secret)
+    [IO.File]::WriteAllText((Join-Path $dir 'GoogleTiles.key'), $credential.Password)
+} finally {
+    $secret.Dispose()
+    Remove-Variable -Name @('credential', 'secret') -ErrorAction SilentlyContinue
+}
+~~~
+
+The one-line key is plaintext on disk. Never commit it, pass it on the command line, save the URL into a level, publish raw logs or share crash dumps. Third-party diagnostics may include request URLs. Remove the local file when finished and revoke any exposed key.
+
+## 4. Final launch and capture
+
+Only after approval for live tile usage, run this from C:\Genesis\world:
+
+~~~powershell
+.\game-client-unreal\LaunchStreet.ps1
+~~~
+
+The script builds and starts UnrealEditor in game mode using /Engine/Maps/Entry?game=/Script/MyProject.GenesisStreet. Opening the project normally still uses the original maps. See Source/MyProject/GenesisStreet.cpp under game-client-unreal.
+
+- Initial location is a **candidate** near Bryant Park, Manhattan. Block center longitude −73.9838°, latitude 40.7540°, initial WGS84 ellipsoid height −15 m. The player's view starts 30 m above the reference plane at local east 0 m, north 80 m toward W 42nd Street looking down while tiles stream.
+- A second, non-displayed square camera at 250 m with 90° field of view requests a 500 × 500 m footprint on the local reference plane. This is a streaming target. The perspective PNG shows only the street-facing view. Buildings, heights and tile boundaries affect coverage.
+- A vertical trace within ±25 m selects a nearly level Cesium collision surface. After loading and stabilization, the camera moves 2.40 m above the hit, yaw +29° in Unreal east/south/up, pitch −5°, horizontal FOV 75°. A flat roof or vehicle can also pass this check. Compare with [the design brief](docs/design/street-level-mvp.md). Vehicle placement 5.5 m ahead of camera to rear bumper, driving HUD and calibrated 11:00 lighting remain pending. A terrain-only capture does not certify the final design.
+- Wait for "Genesis: ready for visual inspection" in the log. Confirm road surface, legible façades, correct scale, no floating geometry or embedded camera, Google branding and all dynamic credits. Reject a blank, blurry, obstructed or incorrectly attributed frame. Do not substitute a mockup.
+- Focus the game window and press **K** once. UI capture is enabled to preserve attribution. With standard SDR settings the requested output is **C:\Genesis\world\game-client-unreal\Saved\Genesis\Street500.png**. Repeated captures overwrite it. Check the timestamp, open it and inspect credits again. Keep the unmodified frame for internal review subject to usage terms. Record commit, location and reviewer decision in GENESIS-SYNC.md. A request log alone does not establish success.
+
+If stuck, inspect game-client-unreal\Saved\Logs\MyProject.log locally. Check plugin compatibility, key format, HTTPS, API restrictions, quota, collision and surface height. A 403 or 429 warrants stopping and resolving access or quota before retrying. Do not disable collision checks to get a picture. Close UE, save permitted evidence and stop the workstation.
+
+## Offline checks
+
+From the repository root with Python 3 and cfn-lint installed:
+
+    cfn-lint -r eu-north-1 -t infra/aws-genesis/windows.yaml
+    python infra/aws-genesis/test_preflight.py
+    python game-client-unreal/VerifyStreet.py
+
+These use synthetic API responses and source checks. Running preflight.py directly contacts AWS. No offline test validates actual capacity, pricing, the shutdown task, the Windows build, terrain, credits or the final PNG.

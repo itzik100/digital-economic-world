@@ -16,10 +16,10 @@ $plugins = @(Get-ChildItem (Join-Path $UE 'Engine\Plugins\Marketplace') -Filter 
 if ($plugins.Count -ne 1) { throw 'Install one CesiumForUnreal in Engine\Plugins\Marketplace' }
 $plugin = Get-Content -Raw $plugins[0].FullName | ConvertFrom-Json
 if ($plugin.VersionName -ne '2.12.0') { throw 'Expected Cesium for Unreal 2.12.0' }
-& $build MyProjectEditor Win64 Development "-Project=$project" -WaitMutex -MaxParallelActions=2
+& $build MyProjectEditor Win64 Development "-Project=$project" -WaitMutex '-MaxParallelActions=2'
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 if ($BuildOnly) { return }
 $keyFile = Join-Path $PSScriptRoot 'Saved\Private\GoogleTiles.key'
 if (!(Test-Path -LiteralPath $keyFile -PathType Leaf)) { throw 'Missing local GoogleTiles.key' }
 if (([string](Get-Content -Raw -LiteralPath $keyFile)) -notmatch '\A[A-Za-z0-9_-]+\s*\z') { throw 'Invalid local key format' }
-& $editor $project '/Engine/Maps/Entry?game=/Script/MyProject.GenesisStreet' -game -windowed -ResX=1920 -ResY=1080 -log -NoLiveCoding
+& $editor $project '/Engine/Maps/Entry?game=/Script/MyProject.GenesisStreet' -game -windowed '-ResX=1920' '-ResY=1080' -log -NoLiveCoding
