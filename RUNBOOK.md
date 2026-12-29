@@ -4,6 +4,23 @@ This runbook starts with an already running workstation. It does not create reso
 The first acceptance target is one real street view. The pawn is a fixed inspection camera.
 No driving, walking, automatic road recognition or proof of worldwide coverage is implied.
 
+## Machine selection for one 1920 × 1080 SDR capture
+
+These are planning thresholds for this project, not measured minimums. No machine has passed a live capture yet. Prefer the recommended column for a new rental. An existing PC meeting the trial floor can be tested first.
+
+| Component | Minimum to attempt the pilot | Preferred local or rental | AWS g5.xlarge pilot |
+|---|---|---|---|
+| GPU and dedicated VRAM | DX12 graphics GPU with 8 GB dedicated VRAM, e.g. RTX 3060 12 GB | 12 GB or more, current graphics driver | 1 NVIDIA A10G, 24 GB |
+| System RAM | 16 GB with system-managed page file, only two compile jobs, close other apps | 32 GB or more | 16 GiB, below Epic's 32 GB recommendation |
+| CPU | 4 logical CPUs, x64 | 8 or more logical CPUs | 4 vCPU |
+| Disk | SSD with 200 GB free before installing tools, retain 40 GB free for shaders and paging | 350 GB or larger SSD with that free space | 350 GiB encrypted gp3 root, check actual free space |
+| Windows | Windows 11 x64 or Windows Server 2022 Desktop Experience for this workflow | Fully patched Windows 11 x64 | Server 2022 English Full Base, verify driver and launcher compatibility |
+| Graphics API | Hardware DirectX 12, Shader Model 6.6 capable driver, D3D12 SM6 | Same, SDR desktop at 1920 × 1080 or larger | Verify inside the actual remote session after driver setup |
+
+Check dxdiag Display, Task Manager dedicated GPU memory, Get-Volume and the UE log for D3D12, the selected adapter and SM6. A DX12 OS label alone is insufficient. Require a successful editor build and a hardware-rendered session before accepting any machine. If the 16 GB host runs out of memory, move to 32 GB rather than treating the GPU quota as proof of readiness. A non-AWS Windows host skips the SSM and EC2 shutdown steps below.
+
+Sources: [Epic hardware guidance](https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine) and [AWS G5 specifications](https://aws.amazon.com/ec2/instance-types/g5/). The 16 GB trial and disk margins are project estimates.
+
 ## 1. Desktop, time and GPU
 
 Use an interactive Windows desktop via Systems Manager Fleet Manager Remote Desktop with the owner's authorized Windows account. No inbound ports are needed. Use a GPU-accelerated session. Check Device Manager and run in elevated PowerShell:
