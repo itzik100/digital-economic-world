@@ -18,7 +18,7 @@ The base Windows image does not install a GPU driver. If missing, follow the [EC
 
 ## 2. Install and build without a key
 
-1. Install Git for Windows with Git LFS and Visual Studio 2022 with Game development with C++, MSVC v143 (14.38 toolset), Windows 10/11 SDK and C++ build tools. Reopen PowerShell.
+1. Install Python 3.9+ on PATH, Git for Windows with Git LFS and Visual Studio 2022 with Game development with C++, MSVC v143 (14.38 toolset), Windows 10/11 SDK and C++ build tools. Reopen PowerShell.
 2. In Epic Games Launcher sign in, open Unreal Engine → Library → +, choose 5.4 (latest 5.4 patch, preferably 5.4.4). Install Win64 to C:\Program Files\Epic Games\UE_5.4. Skip optional platforms, samples and debug symbols to conserve space.
 3. From [Cesium for Unreal v2.12.0](https://github.com/CesiumGS/cesium-unreal/releases/tag/v2.12.0) select the **Windows UE 5.4 binary** package, not the source archive. Extract so there is exactly one Engine\Plugins\Marketplace\CesiumForUnreal\CesiumForUnreal.uplugin under that engine. Verify the descriptor version and Binaries\Win64. If no matching binary is available, stop and build that tag against the same engine using the [developer instructions](https://github.com/CesiumGS/cesium-unreal/tree/v2.12.0/Documentation). Do not mix engine versions.
 4. In a fresh checkout, authenticate to GitHub privately. Run from PowerShell:
@@ -60,6 +60,8 @@ try {
 The one-line key is plaintext on disk. Never commit it, pass it on the command line, save the URL into a level, publish raw logs or share crash dumps. Third-party diagnostics may include request URLs. Remove the local file when finished and revoke any exposed key.
 
 ## 4. Final launch and capture
+ 
+Before authorizing live use, run `python game-client-unreal/StreetPreflight.py` from the repository root. For a custom engine add `--ue "D:\UE_5.4"`. This offline gate also runs automatically before a normal build. It checks local key syntax and Git exclusion, plugin descriptor and DLL presence, engine version, mode source and launch override. It does not validate API permissions, GPU capability or compiled symbols. Only explicit -BuildOnly skips key checks and exits before launch. Run `python game-client-unreal/TestStreetPreflight.py` for synthetic checks.
 
 Only after approval for live tile usage, run this from C:\Genesis\world:
 
