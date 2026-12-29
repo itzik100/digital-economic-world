@@ -18,7 +18,7 @@ class Street(unittest.TestCase):
         self.assertIn('game-client-unreal/Saved/', (root.parent/'.gitignore').read_text())
         self.assertIn('Saved/Private/GoogleTiles.key',launch.replace(chr(92),'/'))
         self.assertLess(cpp.index('if (!bValid)'),cpp.index('SpawnActorDeferred'))
-        self.assertIn('root.json?key=")) + Key', cpp)
+        self.assertIn('?key=") + Key', cpp)
         self.assertNotIn('key=', launch)
         self.assertNotIn('GoogleTiles.key',launch.split('& $editor')[-1])
     def test_capture(self):

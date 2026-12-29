@@ -6,6 +6,6 @@ public class MyProject : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
-        PrivateDependencyModuleNames.AddRange(new[] { "CesiumRuntime", "InputCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "CesiumRuntime", "InputCore", "Projects", "Json" });
     }
 }

@@ -73,7 +73,7 @@ The script builds and starts UnrealEditor in game mode using /Engine/Maps/Entry?
 - A second, non-displayed square camera at 250 m with 90° field of view requests a 500 × 500 m footprint on the local reference plane. This is a streaming target. The perspective PNG shows only the street-facing view. Buildings, heights and tile boundaries affect coverage.
 - A vertical trace within ±25 m selects a nearly level Cesium collision surface. After loading and stabilization, the camera moves 2.40 m above the hit, yaw +29° in Unreal east/south/up, pitch −5°, horizontal FOV 75°. A flat roof or vehicle can also pass this check. Compare with [the design brief](docs/design/street-level-mvp.md). Vehicle placement 5.5 m ahead of camera to rear bumper, driving HUD and calibrated 11:00 lighting remain pending. A terrain-only capture does not certify the final design.
 - Wait for "Genesis: ready for visual inspection" in the log. Confirm road surface, legible façades, correct scale, no floating geometry or embedded camera, Google branding and all dynamic credits. Reject a blank, blurry, obstructed or incorrectly attributed frame. Do not substitute a mockup.
-- Focus the game window and press **K** once. UI capture is enabled to preserve attribution. With standard SDR settings the requested output is **C:\Genesis\world\game-client-unreal\Saved\Genesis\Street500.png**. Repeated captures overwrite it. Check the timestamp, open it and inspect credits again. Keep the unmodified frame for internal review subject to usage terms. Record commit, location and reviewer decision in GENESIS-SYNC.md. A request log alone does not establish success.
+- Focus the game window and press **K** once. UI capture is enabled to preserve attribution. With standard SDR settings the requested output is **C:\Genesis\world\game-client-unreal\Saved\Genesis\<capture-id>\Street500.png**. Each K request has its own folder. Wait for the evidence saved log before quitting. Check the timestamp, open it and inspect credits again. Keep the unmodified frame for internal review subject to usage terms. Record commit, location and reviewer decision in GENESIS-SYNC.md. A request log alone does not establish success.
 
 If stuck, inspect game-client-unreal\Saved\Logs\MyProject.log locally. Check plugin compatibility, key format, HTTPS, API restrictions, quota, collision and surface height. A 403 or 429 warrants stopping and resolving access or quota before retrying. Do not disable collision checks to get a picture. Close UE, save permitted evidence and stop the workstation.
 
@@ -86,3 +86,12 @@ From the repository root with Python 3 and cfn-lint installed:
     python game-client-unreal/VerifyStreet.py
 
 These use synthetic API responses and source checks. Running preflight.py directly contacts AWS. No offline test validates actual capacity, pricing, the shutdown task, the Windows build, terrain, credits or the final PNG.
+
+### Evidence review
+Each successful SDR capture produces Street500.png and Street500.json in the same unique Saved/Genesis subdirectory. Reject incomplete pairs. The JSON records request and save UTC, engine and plugin versions, actual camera WGS84 coordinates and vertical height above the collision hit (not proof of a road), source without query parameters, local key path and PNG CRC32. Redact local usernames before external sharing. CRC32 detects accidental mismatches only.
+
+From the repository root on Windows, substitute the exact folder name printed in the log:
+
+    python game-client-unreal/ReviewStreet.py "game-client-unreal/Saved/Genesis/<capture-id>"
+
+The script opens the PNG. Inspect Google branding and the dynamic attribution text before answering yes or no. credits_requested only records configuration. credits_visible remains null until visual review, then becomes true or false. A negative result rejects the frame. This does not constitute design approval.

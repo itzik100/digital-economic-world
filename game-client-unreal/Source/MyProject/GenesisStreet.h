@@ -29,5 +29,9 @@ private:
     TObjectPtr<AGenesisViewPawn> View;
     double LastZ = 0;
     float StableSeconds = 0;
+    FString PendingDir;
+    FString PendingJson;
+    FString LocalKeyPath;
+    void FinishEvidence();
     bool bReady = false;
 };

@@ -13,6 +13,17 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UnrealClient.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Interfaces/IPluginManager.h"
+#include "Misc/EngineVersion.h"
+#include "Misc/Crc.h"
+#include "Serialization/JsonSerializer.h"
+#include "Dom/JsonObject.h"
+
+namespace
+{
+const TCHAR* const GoogleRoot = TEXT("https://tile.googleapis.com/v1/3dtiles/root.json");
+}
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, MyProject, "MyProject");
 
@@ -38,8 +49,8 @@ void AGenesisStreet::StartPlay()
     UWorld* World = GetWorld();
     APlayerController* PC = World->GetFirstPlayerController();
     FString Key;
-    const FString KeyPath = FPaths::ProjectSavedDir() / TEXT("Private/GoogleTiles.key");
-    if (!PC || !FFileHelper::LoadFileToString(Key, *KeyPath))
+    LocalKeyPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Private/GoogleTiles.key"));
+    if (!PC || !FFileHelper::LoadFileToString(Key, *LocalKeyPath))
     {
         UE_LOG(LogTemp, Error, TEXT("Genesis: local player or Saved/Private/GoogleTiles.key missing"));
         return;
@@ -75,7 +86,7 @@ void AGenesisStreet::StartPlay()
     Tiles->SetCreatePhysicsMeshes(true);
     Tiles->SetIgnoreKhrMaterialsUnlit(false);
     Tiles->ShowCreditsOnScreen = true;
-    Tiles->SetUrl(FString(TEXT("https://tile.googleapis.com/v1/3dtiles/root.json?key=")) + Key);
+    Tiles->SetUrl(FString(GoogleRoot) + TEXT("?key=") + Key);
     Tiles->FinishSpawning(FTransform::Identity);
     UE_LOG(LogTemp, Display, TEXT("Genesis: waiting for tiles and ground"));
 }
@@ -83,6 +94,12 @@ void AGenesisStreet::StartPlay()
 void AGenesisStreet::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (!PendingDir.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+    {
+        FinishEvidence();
+        PendingDir.Reset();
+        PendingJson.Reset();
+    }
     if (!IsValid(Tiles.Get()) || !IsValid(View.Get())) return;
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (!PC) return;
@@ -121,9 +138,73 @@ void AGenesisStreet::Tick(float DeltaSeconds)
     }
     if (PC->WasInputKeyJustPressed(EKeys::K) && !FScreenshotRequest::IsScreenshotRequested())
     {
-        const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Genesis"));
-        IFileManager::Get().MakeDirectory(*Dir, true);
+        auto Plugin = IPluginManager::Get().FindPlugin(TEXT("CesiumForUnreal"));
+        auto* Geo = ACesiumGeoreference::GetDefaultGeoreference(this);
+        if (!Plugin.IsValid() || !Geo || !PC->PlayerCameraManager || PC->GetViewTarget() != View.Get())
+        {
+            UE_LOG(LogTemp, Error, TEXT("Genesis: capture context invalid"));
+            return;
+        }
+        const FVector CameraPos = PC->PlayerCameraManager->GetCameraLocation();
+        if (!CameraPos.Equals(Eye, 6.0)) return;
+        const FVector LLH = Geo->TransformUnrealPositionToLongitudeLatitudeHeight(CameraPos);
+        const FDateTime Now = FDateTime::UtcNow();
+        const FString Id = Now.ToString(TEXT("%Y%m%dT%H%M%SZ-")) + FGuid::NewGuid().ToString();
+        const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Genesis") / Id);
+        if (!IFileManager::Get().MakeDirectory(*Dir, true))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Genesis: cannot create capture folder"));
+            return;
+        }
+        TSharedRef<FJsonObject> Data = MakeShared<FJsonObject>();
+        Data->SetStringField(TEXT("capture_id"), Id);
+        Data->SetStringField(TEXT("requested_utc"), Now.ToIso8601());
+        Data->SetStringField(TEXT("unreal_version"), FEngineVersion::Current().ToString());
+        Data->SetStringField(TEXT("cesium_version"), Plugin->GetDescriptor().VersionName);
+        Data->SetNumberField(TEXT("latitude_deg"), LLH.Y);
+        Data->SetNumberField(TEXT("longitude_deg"), LLH.X);
+        Data->SetNumberField(TEXT("camera_ellipsoid_m"), LLH.Z);
+        Data->SetNumberField(TEXT("height_above_hit_m"), (CameraPos.Z - Hit.ImpactPoint.Z) / 100.0);
+        Data->SetStringField(TEXT("map_source"), GoogleRoot);
+        Data->SetStringField(TEXT("key_path"), LocalKeyPath);
+        Data->SetBoolField(TEXT("credits_requested"), Tiles->ShowCreditsOnScreen);
+        Data->SetField(TEXT("credits_visible"), MakeShared<FJsonValueNull>());
+        Data->SetStringField(TEXT("credits_review"), TEXT("pending"));
+        PendingJson.Reset();
+        auto Writer = TJsonWriterFactory<>::Create(&PendingJson);
+        if (!FJsonSerializer::Serialize(Data, Writer)) return;
+        PendingDir = Dir;
         FScreenshotRequest::RequestScreenshot(Dir / TEXT("Street500.png"), true, false);
-        UE_LOG(LogTemp, Display, TEXT("Genesis: screenshot requested, verify Saved/Genesis/Street500.png"));
     }
+}
+
+void AGenesisStreet::FinishEvidence()
+{
+    TArray<uint8> Bytes;
+    const uint8 Signature[] = {137,80,78,71,13,10,26,10};
+    const uint8 End[] = {0,0,0,0,73,69,78,68,174,66,96,130};
+    if (!FFileHelper::LoadFileToArray(Bytes, *(PendingDir / TEXT("Street500.png"))) ||
+        Bytes.Num() < 45 || FMemory::Memcmp(Bytes.GetData(), Signature, sizeof(Signature)) ||
+        FMemory::Memcmp(Bytes.GetData()+Bytes.Num()-sizeof(End), End, sizeof(End)))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Genesis: missing or incomplete SDR PNG. No evidence written."));
+        return;
+    }
+    TSharedPtr<FJsonObject> Data;
+    auto Reader = TJsonReaderFactory<>::Create(PendingJson);
+    if (!FJsonSerializer::Deserialize(Reader, Data) || !Data.IsValid()) return;
+    Data->SetStringField(TEXT("saved_utc"), FDateTime::UtcNow().ToIso8601());
+    Data->SetStringField(TEXT("png_crc32"), FString::Printf(TEXT("%08x"), FCrc::MemCrc32(Bytes.GetData(), Bytes.Num())));
+    FString Output;
+    auto Writer = TJsonWriterFactory<>::Create(&Output);
+    const FString Tmp = PendingDir / TEXT("Street500.json.tmp");
+    const FString Final = PendingDir / TEXT("Street500.json");
+    if (!FJsonSerializer::Serialize(Data, Writer) ||
+        !FFileHelper::SaveStringToFile(Output, *Tmp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+        !IFileManager::Get().Move(*Final, *Tmp))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Genesis: JSON write failed. Reject this capture."));
+        return;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Genesis: evidence saved %s. Review credits in the PNG."), *Final);
 }
