@@ -33,6 +33,27 @@ Check the task after every boot. It requests shutdown after 119 minutes with 60 
 
 The base Windows image does not install a GPU driver. If missing, follow the [EC2 Windows NVIDIA driver guide](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/install-nvidia-driver.html) for the G5 graphics driver, reboot, reconnect and repeat the checks. Confirm A10G and DirectX 12 hardware rendering in dxdiag and the UE log. Do not use WARP or NullRHI. If the remote session exposes only software rendering, resolve acceleration first. Outbound HTTPS to software vendors, GitHub and Google must work. Do not open inbound RDP.
 
+### Session plan for the 119-minute trigger
+
+Use this plan only on an authorized running workstation. No live key is needed for sessions A–C. Do not start a paid session just to wait for a credential. These are completion gates, not guaranteed durations. Repeat the current session if needed.
+
+**At every boot**, check GenesisPilotStop as above and compare NextRunTime with `Get-Date` in the same Windows session. The task is scheduled 119 minutes after registration, then requests shutdown with a 60-second countdown. Login time is not the start of the clock. Set reminders for 29, 19 and 9 minutes **before NextRunTime**. After any reboot check the task again. Never assume it rearmed. If missing, overdue or not scheduled, save work and stop manually.
+
+| Session | Target by minute 90 | Required checkpoint before stopping | Resume test |
+|---|---|---|---|
+| A — Windows and tools | Confirm GPU driver and hardware DX12 in the session. Install Git LFS, Python and VS components. Clone to the EBS path in section 2. | Save GPU reports, installer status and checkout revision on C:. Record pending reboot or blocked install. | Run nvidia-smi, python --version, git lfs version and git rev-parse HEAD in the checkout. Verify VS workload. |
+| B — Engine and plugin | Install UE 5.4 and Cesium 2.12.0 following section 2. Separate a large download into another session if needed. | Confirm editor, plugin DLL and version. Save the output of `python game-client-unreal/StreetPreflight.py --build-only`. Require exit 0 before C. | Repeat that check. Resume incomplete installations using the installer, never assume a partial download is usable. |
+| C — Compile offline | Run `.\game-client-unreal\LaunchStreet.ps1 -BuildOnly` from the checkout. No live key. | Record revision, exit status, first failure if any and build log. Require exit 0 before D. This does not prove shaders finished or the scene runs. | Recheck free space, same commit and BuildOnly success. Repeat C if interrupted. |
+| D — First live frame | Only after authorization and key setup, verify egress IP, normal preflight, launch, wait for shaders, inspect the road and press K. | Require a complete pair and manual credit review. Record the folder and review outcome. If still compiling shaders, close safely and repeat D with the retained cache. | Check the saved pair first. Avoid another live launch if the frame is already valid. |
+
+**End every session**, including an incomplete one:
+
+1. At minute 90 start no major install, new build or fresh live launch. By minute 100 pause downloads cleanly, close the game and save logs. Let installers finish safely. Never rely on a forced shutdown to preserve an installation.
+2. By minute 110 write `C:\Genesis\session-notes.txt` on EBS with the session, UTC time, commit, last completed step, result, log or capture path, free space and next action. No secrets. Confirm files reopen, check `git status --short` and retain permitted evidence outside the instance before eventual termination.
+3. Use EC2 **Stop** and verify **Stopped**. Disconnecting the desktop does not stop compute. Do not use Terminate or delete the stack to end a session. If the scheduled stop fails, stop manually.
+
+**Persistence on this template.** The encrypted EBS root C: retains installed software, checkout, saved logs, completed captures and caches written there. A key file there also persists until removed. EBS storage remains billable. RAM, running processes, unsaved changes and instance-store files are lost on stop. The automatic public IPv4 can change on start. Recheck the key's allowed outbound IP. Termination deletes the root disk under `DeleteOnTermination: true`. See [EC2 stop/start behavior](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ec2-instance-stop-start-works.html).
+
 ## 2. Install and build without a key
 
 1. Install Python 3.9+ on PATH, Git for Windows with Git LFS and Visual Studio 2022 with Game development with C++, MSVC v143 (14.38 toolset), Windows 10/11 SDK and C++ build tools. Reopen PowerShell.
