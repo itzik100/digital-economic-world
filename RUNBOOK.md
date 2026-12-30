@@ -113,7 +113,7 @@ The script builds and starts UnrealEditor in game mode using /Engine/Maps/Entry?
 - A second, non-displayed square camera at 250 m with 90° field of view requests a 500 × 500 m footprint on the local reference plane. This is a streaming target. The perspective PNG shows only the street-facing view. Buildings, heights and tile boundaries affect coverage.
 - A vertical trace within ±25 m selects a nearly level Cesium collision surface. After loading and stabilization, the camera moves 2.40 m above the hit, yaw +29° in Unreal east/south/up, pitch −5°, horizontal FOV 75°. A flat roof or vehicle can also pass this check. Compare with [the design brief](docs/design/street-level-mvp.md). Vehicle placement 5.5 m ahead of camera to rear bumper, driving HUD and calibrated 11:00 lighting remain pending. A terrain-only capture does not certify the final design.
 - Wait for "Genesis: ready for visual inspection" in the log. Confirm road surface, legible façades, correct scale, no floating geometry or embedded camera, Google branding and all dynamic credits. Reject a blank, blurry, obstructed or incorrectly attributed frame. Do not substitute a mockup.
-- Focus the game window and press **K** once. UI capture is enabled to preserve attribution. With standard SDR settings the requested output is **C:\Genesis\world\game-client-unreal\Saved\Genesis\<capture-id>\Street500.png**. Each K request has its own folder. Wait for the evidence saved log before quitting. Check the timestamp, open it and inspect credits again. Keep the unmodified frame for internal review subject to usage terms. Record commit, location and reviewer decision in GENESIS-SYNC.md. A request log alone does not establish success.
+- Focus the game window, press **K** once and follow [the first capture checklist](#6-first-capture-checklist). Keep UE running until the pair is saved.
 
 ## 5. First-run troubleshooting
 
@@ -151,11 +151,37 @@ From the repository root with Python 3 and cfn-lint installed:
 
 These use synthetic API responses and source checks. Running preflight.py directly contacts AWS. No offline test validates actual capacity, pricing, the shutdown task, the Windows build, terrain, credits or the final PNG.
 
-### Evidence review
-Each successful SDR capture produces Street500.png and Street500.json in the same unique Saved/Genesis subdirectory. Reject incomplete pairs. The JSON records request and save UTC, engine and plugin versions, actual camera WGS84 coordinates and vertical height above the collision hit (not proof of a road), source without query parameters, local key path and PNG CRC32. Redact local usernames before external sharing. CRC32 detects accidental mismatches only.
+## 6. First capture checklist
 
-From the repository root on Windows, substitute the exact folder name printed in the log:
+Default checkout paths, using **the same** folder for both files:
+
+~~~text
+C:\Genesis\world\game-client-unreal\Saved\Genesis\<capture-id>\Street500.png
+C:\Genesis\world\game-client-unreal\Saved\Genesis\<capture-id>\Street500.json
+~~~
+
+Replace the placeholder with the directory from `Genesis: evidence saved` in MyProject.log. Its name is UTC YYYYMMDDTHHMMSSZ followed by a hyphen and the generated GUID. Every accepted K request uses a new folder. The game checks PNG signature and end marker before publishing the JSON. A log message, a temporary file or a PNG alone is insufficient.
+
+**PNG.** Open the unmodified SDR frame. Target 1920 × 1080, 16:9. Verify actual dimensions since the window can resize. Expect a street-facing view near Bryant Park with loaded façades, visible road, Google branding and legible dynamic attribution. Reject an overhead, roof-level, blank, obstructed or floating view. The 500 × 500 m area is the streaming footprint on the reference plane, not an overhead crop. This build has a fixed camera. No playable car or driving HUD is expected yet.
+
+**JSON.** Expect these 15 fields before review. Compare measurements with the same frame.
+
+| Field | Expected value or check |
+|---|---|
+| `capture_id` | Exact parent directory name |
+| `requested_utc`, `saved_utc` | ISO 8601 UTC timestamps for request and evidence creation, in that order |
+| `unreal_version`, `cesium_version` | Runtime UE 5.4.x version string and plugin 2.12.0 |
+| `latitude_deg`, `longitude_deg` | Actual camera position in WGS84 degrees near 40.75472, −73.9838. The 80 m north offset explains the difference from the block center. |
+| `camera_ellipsoid_m` | Measured camera altitude in metres relative to the WGS84 ellipsoid. Can be negative. |
+| `height_above_hit_m` | Vertical metres above the traced surface, about 2.40 m with a 0.06 m camera position gate. Inspect the road visually. |
+| `map_source` | https://tile.googleapis.com/v1/3dtiles/root.json without query or credentials |
+| `key_path` | Absolute local path ending in `game-client-unreal/Saved/Private/GoogleTiles.key` with platform separators. Never the key value. |
+| `credits_requested` | true for the configured overlay |
+| `credits_visible`, `credits_review` | Initially null and "pending". Visibility is unknown until the PNG is inspected. |
+| `png_crc32` | Eight lowercase hexadecimal characters for the PNG bytes. Detects accidental mix-ups only. |
+
+From the checkout root on Windows, run once on the pending pair:
 
     python game-client-unreal/ReviewStreet.py "game-client-unreal/Saved/Genesis/<capture-id>"
 
-The script opens the PNG. Inspect Google branding and the dynamic attribution text before answering yes or no. credits_requested only records configuration. credits_visible remains null until visual review, then becomes true or false. A negative result rejects the frame. This does not constitute design approval.
+The tool checks folder ID and CRC, opens the PNG and asks about branding and dynamic credits. Answer yes only if both are legible. It rechecks the pair and updates the JSON with `credits_review` = "manual", `credits_visible` = true or false and a sixteenth field `reviewed_utc`. A no records false and rejects the frame. A mismatch or pending review cannot pass. Preserve the original pair privately and redact usernames in any shared copy. Record the commit, location and separate design decision in GENESIS-SYNC.md. Credit confirmation alone does not approve the design.
