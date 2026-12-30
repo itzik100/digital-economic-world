@@ -94,7 +94,31 @@ The script builds and starts UnrealEditor in game mode using /Engine/Maps/Entry?
 - Wait for "Genesis: ready for visual inspection" in the log. Confirm road surface, legible façades, correct scale, no floating geometry or embedded camera, Google branding and all dynamic credits. Reject a blank, blurry, obstructed or incorrectly attributed frame. Do not substitute a mockup.
 - Focus the game window and press **K** once. UI capture is enabled to preserve attribution. With standard SDR settings the requested output is **C:\Genesis\world\game-client-unreal\Saved\Genesis\<capture-id>\Street500.png**. Each K request has its own folder. Wait for the evidence saved log before quitting. Check the timestamp, open it and inspect credits again. Keep the unmodified frame for internal review subject to usage terms. Record commit, location and reviewer decision in GENESIS-SYNC.md. A request log alone does not establish success.
 
-If stuck, inspect game-client-unreal\Saved\Logs\MyProject.log locally. Check plugin compatibility, key format, HTTPS, API restrictions, quota, collision and surface height. A 403 or 429 warrants stopping and resolving access or quota before retrying. Do not disable collision checks to get a picture. Close UE, save permitted evidence and stop the workstation.
+## 5. First-run troubleshooting
+
+Start at the first failing stage. Paths below assume the checkout in section 2. Preserve the first error and its timestamp locally before retrying. Logs may contain signed URLs, key values or user paths. Never paste raw logs into a ticket or Git.
+
+| Log | Where to look |
+|---|---|
+| GPU | In PowerShell run `dxdiag /t C:\Genesis\dxdiag.txt` and `nvidia-smi *> C:\Genesis\gpu.txt`. Wait for the report. These files exist only after those commands. |
+| CHECK | From the checkout, run `python game-client-unreal/StreetPreflight.py 2>&1 \| Tee-Object -FilePath C:\Genesis\preflight.log`. For offline build prep insert `--build-only` before redirection. Read the first BLOCKED message. |
+| BUILD | Open the exact log path printed by UnrealBuildTool, usually `%LOCALAPPDATA%\UnrealBuildTool\Log.txt`. If it never started, capture the PowerShell error with `.\game-client-unreal\LaunchStreet.ps1 -BuildOnly *> C:\Genesis\build.log`. Never run that command just to read an existing log. |
+| UE | `C:\Genesis\world\game-client-unreal\Saved\Logs\MyProject.log` for the current run. Check timestamps before trusting old files. A pre-launch failure may leave no new UE log. |
+
+| Symptom | Likely cause | Log and signal | Action and exit condition |
+|---|---|---|---|
+| No GPU, WARP or software D3D12 | Missing graphics driver or remote desktop using a software adapter | GPU reports and UE, search LogD3D12RHI, adapter and SM6 | Check the actual session, install the G5 graphics driver if applicable, reboot and recheck the timer. Proceed only when UE selects the hardware adapter with D3D12 SM6. |
+| Plugin rejected, module missing | Wrong UE binary, duplicate installation or missing DLL | CHECK, BUILD and UE LogPluginManager | Keep one Cesium 2.12.0 installation built for Windows UE 5.4 in the engine Marketplace folder. Check Binaries/Win64/UnrealEditor-CesiumRuntime.dll and rerun the offline check. |
+| Build fails on MSVC or SDK | Missing C++ workload, incompatible compiler or Windows SDK | BUILD, first toolchain or SDK error above the final exit code | In VS Installer modify VS 2022 per section 2, including v143 14.38 and a supported SDK. Reopen PowerShell. Require BuildOnly exit 0. |
+| Key missing, empty, tracked or unignored | Wrong checkout, key path or Git index | CHECK, before UE starts | Stop. Follow section 3. If a real key was committed, revoke it and address the exposure before continuing. Require normal preflight exit 0. |
+| HTTP 403 | Access denied, API disabled, billing or IP restriction | UE, search 403, Cesium and LogHttp. Cross-check Map Tiles API metrics | Close UE. Verify the project, API, billing and actual public egress IP after restart. Keep restrictions in place. Retry once after correcting the cause. |
+| HTTP 429 | Rate or quota exhausted | UE 429 and Google Cloud quota charts | Stop streaming. Check the exhausted limit and reset time. Respect Retry-After when provided. Do not loop or increase spend automatically. |
+| No tiles at all | Wrong launch mode, DNS, TLS, outbound HTTPS or root request failure | UE, look for `Genesis: waiting for tiles and ground`, Cesium and LogHttp. Check CHECK if absent | Use the launcher, verify time and DNS, run `Test-NetConnection tile.googleapis.com -Port 443` without a key. TCP success alone does not validate tile access. Resolve HTTP errors first. |
+| Tiles visible but camera stays overhead | Streaming below 99.9%, collision missing, slope too steep or surface outside trace | UE, waiting message without ready message. There is no dedicated trace-failure log | Check GenesisStreet.cpp and inspect in debugger if needed. Visibility trace at east 0, north 80 m spans local Z +25 to −25 m. Require Cesium actor hit, normal Z above 0.85 and two stable seconds before and after repositioning. Check physics meshes and origin. Reject roof hits visually. Never bypass the gate. |
+| Credits absent or cropped | Overlay missing, hidden or captured outside viewport | UE, check UI errors and evidence path. Inspect actual PNG and JSON because logs cannot prove visibility | Verify ShowCreditsOnScreen, UI-enabled K capture and unobstructed SDR window. Mark a bad pair no in ReviewStreet.py and recapture after correction. Never add credits to a failed image by hand. |
+| K gives no pair or only PNG | No focus, unstable camera, HDR, disk or write failure | UE, search ready, capture context invalid, incomplete SDR PNG, JSON write failed and evidence saved | Wait for ready, focus game, check free disk and permissions, use SDR, then press K once. Reject partial pairs. |
+
+See [Google tile error handling](https://developers.google.com/maps/documentation/tile/error_handling). If blocked, close UE and stop the workstation after saving the checkpoint.
 
 ## Offline checks
 
